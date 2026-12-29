@@ -246,8 +246,7 @@ const parseSvgTemplate = (id: string, viewBox: string, content: string) => {
   })
   const grayRectBoxes = grayRects
     .map((rect) => ({ rect, box: getRootBox(svg, rect) }))
-    .filter(({ box }) => box !== undefined)
-    .map(({ rect, box }) => ({ rect, box: box! }))
+    .filter((entry): entry is { rect: SVGRectElement; box: SvgBox } => entry.box !== undefined)
     .sort((left, right) => right.box.width * right.box.height - left.box.width * left.box.height)
 
   const safeAreaEntry = grayRectBoxes[0] ?? findSquareSafeArea(svg, rectElements, dimensions)
@@ -266,7 +265,7 @@ const parseSvgTemplate = (id: string, viewBox: string, content: string) => {
   }
   const textBoxes = Array.from(svg.querySelectorAll('text'))
     .map((element) => ({ element, box: getRootBox(svg, element) }))
-    .filter((entry): entry is { element: SVGGraphicsElement; box: SvgBox } => Boolean(entry.box))
+    .filter((entry): entry is { element: SVGTextElement; box: SvgBox } => entry.box !== undefined)
     .filter(({ box }) => box.width > 0 && box.height > 0 && !overlaps(box, safeArea))
   const safeBottom = safeArea.y + safeArea.height
   const ctaLabelBox =
@@ -301,8 +300,8 @@ const parseSvgTemplate = (id: string, viewBox: string, content: string) => {
       : explicitTone ?? (fill ? authoredTone(fill) : undefined) ?? tone
     const isLargePrimaryLayer =
       fillTone === 'primary' &&
-      Boolean(box) &&
-      box!.width * box!.height >= dimensions.width * dimensions.height * 0.12
+      box !== undefined &&
+      box.width * box.height >= dimensions.width * dimensions.height * 0.12
     if (isLargePrimaryLayer) {
       element.setAttribute('fill', 'url(#__FRAME_BODY_GRADIENT__)')
     } else {

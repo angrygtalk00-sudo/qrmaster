@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { AD_SLOTS, adsEnabled, type AdSlotName } from './config/adSlots'
+import { AD_SLOTS, adsEnabled, type AdSlotConfig, type AdSlotName } from './config/adSlots'
 
 type AdSlotCSSProperties = CSSProperties & {
   '--ad-wide-width': string
@@ -20,7 +20,7 @@ export function AdSlot({
 }) {
   if (!adsEnabled) return null
 
-  const slot = AD_SLOTS[slotName]
+  const slot: AdSlotConfig = AD_SLOTS[slotName]
   const wide = slot.sizes.wide
   const medium = slot.sizes.medium ?? wide
   const compact = slot.sizes.compact ?? medium
