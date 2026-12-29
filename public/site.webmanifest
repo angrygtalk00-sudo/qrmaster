@@ -1,0 +1,22 @@
+{
+  "name": "qrmaster",
+  "short_name": "qrmaster",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f4ff",
+  "theme_color": "#f5f4ff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
