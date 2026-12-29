@@ -16,7 +16,7 @@ npm run build
 npm run preview
 ```
 
-The production site is the static `dist/` directory. Deploy it to Cloudflare Pages with `npm run build` as the build command and `dist` as the output directory, or deploy the same directory to Firebase Hosting.
+The production site is the static `dist/` directory. Cloudflare Pages uses Node.js 22 (pinned in `.nvmrc`) and the output directory declared in `wrangler.toml`; configure its Git build command as `npm run build`. For Firebase Hosting, deploy the same `dist/` directory.
 
 ## Features
 
