@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import {
   ADSTERRA_UNITS,
@@ -12,6 +12,34 @@ import {
 
 const STACK_LAYOUT_QUERY = '(max-width: 1664px)'
 const PHONE_LAYOUT_QUERY = '(max-width: 650px)'
+const AD_FAILURE_BASE_COOLDOWN_MS = 30_000
+const AD_FAILURE_MAX_COOLDOWN_MS = 5 * 60_000
+
+type AdUnitFailure = {
+  failures: number
+  retryAt: number
+}
+
+const adUnitFailures = new Map<string, AdUnitFailure>()
+const adUnitFailureListeners = new Set<(unitId: string) => void>()
+
+function isUnitCoolingDown(unitId: string) {
+  return (adUnitFailures.get(unitId)?.retryAt ?? 0) > Date.now()
+}
+
+function recordUnitFailure(unitId: string) {
+  const now = Date.now()
+  const previous = adUnitFailures.get(unitId)
+  if (previous && previous.retryAt > now) return
+
+  const failures = (previous?.failures ?? 0) + 1
+  const cooldown = Math.min(
+    AD_FAILURE_BASE_COOLDOWN_MS * 2 ** Math.min(failures - 1, 4),
+    AD_FAILURE_MAX_COOLDOWN_MS,
+  )
+  adUnitFailures.set(unitId, { failures, retryAt: now + cooldown })
+  adUnitFailureListeners.forEach((listener) => listener(unitId))
+}
 
 type AdSlotCSSProperties = CSSProperties & {
   '--ad-wide-width': string
@@ -105,30 +133,46 @@ function buildAdFrameDocument(slotId: string, unit: AdsterraUnitConfig) {
 
 function AdsterraFrame({ slotId, unit }: { slotId: string; unit: AdsterraUnitConfig }) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const [hasError, setHasError] = useState(false)
+  const failureHandledRef = useRef(false)
+  const [hasError, setHasError] = useState(() => isUnitCoolingDown(unit.unitId))
+  const handleFailure = useCallback(() => {
+    if (failureHandledRef.current) return
+    failureHandledRef.current = true
+    recordUnitFailure(unit.unitId)
+    setHasError(true)
+  }, [unit.unitId])
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent<unknown>) => {
       if (event.source !== iframeRef.current?.contentWindow) return
       if (!isAdFrameErrorMessage(event.data) || event.data.slotId !== slotId) return
-      setHasError(true)
+      handleFailure()
+    }
+    const handleUnitFailure = (failedUnitId: string) => {
+      if (failedUnitId === unit.unitId) handleFailure()
     }
 
     window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
-  }, [slotId])
+    adUnitFailureListeners.add(handleUnitFailure)
+    return () => {
+      window.removeEventListener('message', handleMessage)
+      adUnitFailureListeners.delete(handleUnitFailure)
+    }
+  }, [handleFailure, slotId, unit.unitId])
 
   return (
     <>
-      <iframe
-        ref={iframeRef}
-        className="ad-slot-iframe"
-        title={`${unit.name} advertisement`}
-        srcDoc={buildAdFrameDocument(slotId, unit)}
-        sandbox="allow-scripts allow-popups allow-forms allow-popups-to-escape-sandbox"
-        loading="lazy"
-        onError={() => setHasError(true)}
-      />
+      {!hasError && (
+        <iframe
+          ref={iframeRef}
+          className="ad-slot-iframe"
+          title={`${unit.name} advertisement`}
+          srcDoc={buildAdFrameDocument(slotId, unit)}
+          sandbox="allow-scripts allow-popups allow-forms allow-popups-to-escape-sandbox"
+          loading="lazy"
+          onError={handleFailure}
+        />
+      )}
       {hasError && (
         <span className="ad-slot-error" role="status">
           Ad unavailable; reserved space retained.
