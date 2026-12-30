@@ -103,6 +103,7 @@ export interface AdSlotConfig {
   id: string
   label: string
   enabled?: boolean
+  mobileEnabled?: boolean
   format?: AdSlotFormat
   unit?: AdsterraUnitName
   stackFallback?: AdSlotStackFallback
@@ -252,6 +253,7 @@ export const AD_SLOTS = {
     id: 'qrmaster-preview-column',
     label: 'Preview column advertisement',
     enabled: true,
+    mobileEnabled: true,
     unit: '320x50_1',
     sizes: {
       wide: { width: 320, height: 50, minHeight: 50 },
@@ -269,6 +271,7 @@ export const AD_SLOTS = {
   'feature-article-takeaways': {
     id: 'qrmaster-feature-article-takeaways',
     label: 'Feature article advertisement after key takeaways',
+    mobileEnabled: true,
     format: 'banner',
     unit: '320x50_1',
     sizes: {
@@ -278,6 +281,7 @@ export const AD_SLOTS = {
   'feature-article-related': {
     id: 'qrmaster-feature-article-related',
     label: 'Feature article advertisement before related articles',
+    mobileEnabled: true,
     format: 'banner',
     unit: '320x50_1',
     sizes: {
@@ -296,6 +300,7 @@ export const AD_SLOTS = {
   'how-to-left-sidebar-lower': {
     id: 'qrmaster-how-to-left-sidebar-lower',
     label: 'How to Use left sidebar lower advertisement',
+    mobileEnabled: true,
     format: 'banner',
     unit: '320x50_1',
     sizes: {
@@ -305,6 +310,7 @@ export const AD_SLOTS = {
   'how-to-right-sidebar-lower': {
     id: 'qrmaster-how-to-right-sidebar-lower',
     label: 'How to Use right sidebar lower advertisement',
+    mobileEnabled: true,
     format: 'banner',
     unit: '320x50_1',
     sizes: {
@@ -332,6 +338,7 @@ export const AD_SLOTS = {
   'how-to-screenshots': {
     id: 'qrmaster-how-to-screenshots',
     label: 'How to Use guide advertisement after screenshot guide',
+    mobileEnabled: true,
     format: 'banner',
     unit: '320x50_1',
     sizes: {

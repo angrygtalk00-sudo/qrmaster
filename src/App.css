@@ -1839,6 +1839,10 @@ textarea.text-input.frame-cta-input {
 }
 
 @media (max-width: 650px) {
+  .ad-slot[data-ad-mobile-hidden="true"] {
+    display: none;
+  }
+
   :root {
     --header-h: 60px;
     --footer-h: 76px;

@@ -11,6 +11,7 @@ import {
 } from './config/adSlots'
 
 const STACK_LAYOUT_QUERY = '(max-width: 1664px)'
+const PHONE_LAYOUT_QUERY = '(max-width: 650px)'
 
 type AdSlotCSSProperties = CSSProperties & {
   '--ad-wide-width': string
@@ -37,6 +38,25 @@ function getStackLayoutSnapshot() {
 
 function useStackLayout() {
   return useSyncExternalStore(subscribeToStackLayout, getStackLayoutSnapshot, () => false)
+}
+
+function subscribeToPhoneLayout(onChange: () => void) {
+  const mediaQuery = window.matchMedia(PHONE_LAYOUT_QUERY)
+  mediaQuery.addEventListener('change', onChange)
+  return () => mediaQuery.removeEventListener('change', onChange)
+}
+
+function getPhoneLayoutSnapshot() {
+  return typeof window !== 'undefined' && window.matchMedia(PHONE_LAYOUT_QUERY).matches
+}
+
+function usePhoneLayout() {
+  return useSyncExternalStore(subscribeToPhoneLayout, getPhoneLayoutSnapshot, () => false)
+}
+
+function isMobileSlotVisible(slotName: AdSlotName) {
+  const slot: AdSlotConfig = AD_SLOTS[slotName]
+  return slot.enabled !== false && slot.mobileEnabled === true
 }
 
 function isAdFrameErrorMessage(value: unknown): value is { type: 'qrmaster-ad-frame-error'; slotId: string } {
@@ -126,8 +146,9 @@ export function AdSlot({
   className?: string
 }) {
   const isStackLayout = useStackLayout()
+  const isPhoneLayout = usePhoneLayout()
   const slot: AdSlotConfig = AD_SLOTS[slotName]
-  if (!adsEnabled || slot.enabled === false) return null
+  if (!adsEnabled || slot.enabled === false || (isPhoneLayout && !isMobileSlotVisible(slotName))) return null
 
   const wide = slot.sizes.wide
   const medium = slot.sizes.medium ?? wide
@@ -158,6 +179,7 @@ export function AdSlot({
       data-ad-stack-fallback={slot.stackFallback?.format}
       data-ad-unit-id={unit?.unitId}
       data-ad-live={live ? 'true' : 'false'}
+      data-ad-mobile-hidden={slot.mobileEnabled === true ? undefined : 'true'}
       role="region"
       aria-label={slot.label}
       style={style}
@@ -181,6 +203,7 @@ export function AdSidebar({
   side: 'left' | 'right'
   lowerSlotName?: AdSlotName
 }) {
+  const isPhoneLayout = usePhoneLayout()
   if (!adsEnabled) return null
 
   const upperSlots: [AdSlotName, AdSlotName] = side === 'left'
@@ -188,13 +211,19 @@ export function AdSidebar({
     : ['right-sidebar-upper', 'right-sidebar-upper-companion']
   const defaultLowerSlot = side === 'left' ? 'left-sidebar-lower' : 'right-sidebar-lower'
   const lowerSlot = lowerSlotName ?? defaultLowerSlot
+  const showUpperSlots = !isPhoneLayout || upperSlots.some(isMobileSlotVisible)
+  const showLowerSlot = !isPhoneLayout || isMobileSlotVisible(lowerSlot)
+
+  if (isPhoneLayout && !showUpperSlots && !showLowerSlot) return null
 
   return (
     <aside className="side-ad" aria-label={`${side === 'left' ? 'Left' : 'Right'} sidebar advertisements`}>
-      <div className="side-ad-upper-pair">
-        {upperSlots.map((slotName) => <AdSlot key={slotName} slotName={slotName} />)}
-      </div>
-      <AdSlot slotName={lowerSlot} />
+      {showUpperSlots && (
+        <div className="side-ad-upper-pair">
+          {upperSlots.map((slotName) => <AdSlot key={slotName} slotName={slotName} />)}
+        </div>
+      )}
+      {showLowerSlot && <AdSlot slotName={lowerSlot} />}
     </aside>
   )
 }
