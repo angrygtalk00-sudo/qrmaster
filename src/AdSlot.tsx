@@ -125,8 +125,9 @@ function AdsterraMount({ slotId, unit }: { slotId: string; unit: AdsterraUnitCon
       if (cancelled || attemptedAdUnits.has(unit.unitId)) return
       attemptedAdUnits.add(unit.unitId)
 
-      const parsedCode = new DOMParser().parseFromString(unit.getCode, 'text/html')
-      const bodyNodes = Array.from(parsedCode.body.childNodes)
+      const codeTemplate = document.createElement('template')
+      codeTemplate.innerHTML = unit.getCode
+      const bodyNodes = Array.from(codeTemplate.content.childNodes)
       bodyNodes
         .filter((node) => node.nodeName.toLowerCase() !== 'script')
         .forEach((node) => mount.appendChild(document.importNode(node, true)))
@@ -141,9 +142,7 @@ function AdsterraMount({ slotId, unit }: { slotId: string; unit: AdsterraUnitCon
         }
       }
 
-      const scripts = bodyNodes.filter(
-        (node): node is HTMLScriptElement => node.nodeName.toLowerCase() === 'script',
-      )
+      const scripts = Array.from(codeTemplate.content.querySelectorAll('script'))
       if (scripts.length === 0) throw new Error(`No script tags found for ${unit.name}`)
 
       for (const sourceScript of scripts) {
