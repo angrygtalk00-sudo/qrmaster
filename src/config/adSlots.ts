@@ -57,6 +57,22 @@ export const ADSTERRA_UNITS = {
 </script>
 <script data-cfasync="false" src="https://bauval.org/22/0a3197993994acd686196bb8669a05e7"></script>`,
   },
+  '160x300_1': {
+    name: '160x300_1',
+    siteId: '6326045',
+    unitId: '33194351',
+    format: 'banner',
+    getCode: `<script>
+  atOptions = {
+    'key' : '6e97460a467d4ee1c29f3595a721603b',
+    'format' : 'iframe',
+    'height' : 300,
+    'width' : 160,
+    'params' : {}
+  };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/6e97460a467d4ee1c29f3595a721603b"></script>`,
+  },
   '320x50_1': {
     name: '320x50_1',
     siteId: '6326045',
@@ -217,9 +233,27 @@ export const AD_SLOTS = {
     id: 'qrmaster-builder-left-sidebar-lower',
     label: 'QR generator left sidebar lower advertisement',
     format: 'banner',
-    unit: '320x50_1',
+    unit: '300x250_1',
     sizes: {
-      wide: { width: 320, height: 50, minHeight: 50 },
+      wide: { width: 300, height: 250, minHeight: 250 },
+    },
+  },
+  'builder-left-sidebar-upper': {
+    id: 'qrmaster-builder-left-sidebar-upper',
+    label: 'QR generator left sidebar upper advertisement',
+    format: 'banner',
+    unit: '160x300_1',
+    sizes: {
+      wide: { width: 160, height: 300, minHeight: 300 },
+    },
+  },
+  'editorial-right-sidebar-upper': {
+    id: 'qrmaster-editorial-right-sidebar-upper',
+    label: 'Editorial right sidebar upper advertisement',
+    format: 'banner',
+    unit: '160x300_1',
+    sizes: {
+      wide: { width: 160, height: 300, minHeight: 300 },
     },
   },
   'builder-right-sidebar-lower': {

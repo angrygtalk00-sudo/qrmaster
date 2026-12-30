@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import QRCodeStyling, { type ErrorCorrectionLevel, type FileExtension, type Options } from 'qr-code-styling'
 import jsQR from 'jsqr'
 import logoPreset33 from './assets/f33.svg.svg?raw'
@@ -80,7 +80,7 @@ import {
 } from 'lucide-react'
 import HowToGuide from './HowToGuide'
 import { FeatureArticlePage, FeaturesHubPage } from './FeaturesPages'
-import { AdSidebar, AdSlot, EditorialAdLayout } from './AdSlot'
+import { AdSlot } from './AdSlot'
 import { adsEnabled } from './config/adSlots'
 import './App.css'
 
@@ -92,6 +92,18 @@ type DecodeCheckStatus = 'idle' | 'checking' | 'verified' | 'mismatch' | 'failed
 type NativeDotShape = NonNullable<NonNullable<Options['dotsOptions']>['type']>
 type DotShape = QrDotShape
 
+const DESKTOP_SIDE_ADS_QUERY = '(min-width: 1665px)'
+
+function subscribeToDesktopSideAds(onChange: () => void) {
+  const mediaQuery = window.matchMedia(DESKTOP_SIDE_ADS_QUERY)
+  mediaQuery.addEventListener('change', onChange)
+  return () => mediaQuery.removeEventListener('change', onChange)
+}
+
+function getDesktopSideAdsSnapshot() {
+  return typeof window !== 'undefined' && window.matchMedia(DESKTOP_SIDE_ADS_QUERY).matches
+}
+
 const customDotShapes: CustomDotShape[] = ['bars-h', 'bars-v', 'diamond', 'star', 'heart', 'plus', 'sparkle']
 const experimentalDotShapes: CustomDotShape[] = ['star', 'heart', 'plus', 'sparkle']
 const isCustomDotShape = (shape: DotShape): shape is CustomDotShape =>
@@ -100,6 +112,24 @@ const isExperimentalDotShape = (shape: DotShape) =>
   experimentalDotShapes.some((experimentalShape) => experimentalShape === shape)
 const readableCornerStyle = (style: string) =>
   style.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join(' ')
+
+function EditorialPageAdLayout({ children, showSidebars }: { children: ReactNode; showSidebars: boolean }) {
+  return (
+    <div className="editorial-ad-layout">
+      {showSidebars && (
+        <aside className="editorial-desktop-sidebar" aria-label="Left sidebar advertisement">
+          <AdSlot slotName="left-sidebar-upper" />
+        </aside>
+      )}
+      <div className="editorial-main-content">{children}</div>
+      {showSidebars && (
+        <aside className="editorial-desktop-sidebar" aria-label="Right sidebar advertisement">
+          <AdSlot slotName="editorial-right-sidebar-upper" />
+        </aside>
+      )}
+    </div>
+  )
+}
 
 const extractLogoPreset = (sprite: string, id: string) => {
   const match = sprite.match(new RegExp(`<svg id="${id}"([^>]*)>([\\s\\S]*?)<\\/svg>`))
@@ -432,6 +462,7 @@ function ColorPickerRow({ fields, columns, className }: ColorPickerRowProps) {
 }
 
 function App() {
+  const showDesktopSideAds = useSyncExternalStore(subscribeToDesktopSideAds, getDesktopSideAdsSnapshot, () => false)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [appPage, setAppPage] = useState<AppPage>(getCurrentPage)
   const [featureSlug, setFeatureSlug] = useState(getCurrentFeatureSlug)
@@ -1377,43 +1408,28 @@ function App() {
       </header>
 
       {appPage === 'guide' && (
-        <EditorialAdLayout
-          sidebarBottomSlots={{
-            left: 'how-to-left-sidebar-lower',
-            right: 'how-to-right-sidebar-lower',
-          }}
-        >
+        <EditorialPageAdLayout showSidebars={showDesktopSideAds}>
           <HowToGuide onNavigateToGenerator={(event) => navigateTo(event, '/#builder', 'generator', 'builder')} />
-        </EditorialAdLayout>
+        </EditorialPageAdLayout>
       )}
 
       {appPage === 'features' && (
-        <EditorialAdLayout
-          sidebarBottomSlots={{
-            left: 'features-left-sidebar-lower',
-            right: 'features-right-sidebar-lower',
-          }}
-        >
+        <EditorialPageAdLayout showSidebars={showDesktopSideAds}>
           <FeaturesHubPage
             onNavigate={navigateTo}
             onNavigateToArticle={(event, slug) => navigateTo(event, `/features/${slug}`, 'feature-article')}
           />
-        </EditorialAdLayout>
+        </EditorialPageAdLayout>
       )}
 
       {appPage === 'feature-article' && (
-        <EditorialAdLayout
-          sidebarBottomSlots={{
-            left: 'feature-article-left-sidebar-lower',
-            right: 'feature-article-right-sidebar-lower',
-          }}
-        >
+        <EditorialPageAdLayout showSidebars={showDesktopSideAds}>
           <FeatureArticlePage
             slug={featureSlug}
             onNavigate={navigateTo}
             onNavigateToArticle={(event, slug) => navigateTo(event, `/features/${slug}`, 'feature-article')}
           />
-        </EditorialAdLayout>
+        </EditorialPageAdLayout>
       )}
 
       <main
@@ -1421,8 +1437,11 @@ function App() {
         className={`workspace${adsEnabled ? '' : ' workspace-no-ads'}`}
         hidden={appPage !== 'generator'}
       >
-        {appPage === 'generator' && (
-          <AdSidebar side="left" lowerSlotName="builder-left-sidebar-lower" />
+        {appPage === 'generator' && showDesktopSideAds && (
+          <aside className="builder-ad-column builder-ad-column-left" aria-label="Left sidebar advertisements">
+            <AdSlot slotName="builder-left-sidebar-upper" />
+            <AdSlot slotName="builder-left-sidebar-lower" />
+          </aside>
         )}
 
         <section className="builder-frame" aria-label="QR code generator">
@@ -1893,8 +1912,10 @@ function App() {
           </div>
         </section>
 
-        {appPage === 'generator' && (
-          <AdSidebar side="right" lowerSlotName="builder-right-sidebar-lower" />
+        {appPage === 'generator' && showDesktopSideAds && (
+          <aside className="builder-ad-column builder-ad-column-right" aria-label="Right sidebar advertisements">
+            <AdSlot slotName="right-sidebar-upper" />
+          </aside>
         )}
       </main>
 
