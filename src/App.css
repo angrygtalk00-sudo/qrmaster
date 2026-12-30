@@ -129,7 +129,7 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(680px, 900px) minmax(0, 1fr);
+  grid-template-columns: minmax(340px, 1fr) minmax(680px, 900px) minmax(340px, 1fr);
   justify-content: center;
   gap: 18px;
   align-items: start;
@@ -158,9 +158,16 @@
   width: 100%;
 }
 
+.side-ad-upper-pair {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+}
+
 .editorial-ad-layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1160px) 300px;
+  grid-template-columns: 340px minmax(0, 1160px) 340px;
   justify-content: center;
   align-items: start;
   gap: 18px;
@@ -184,7 +191,7 @@
 
 .ad-hero-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   align-items: center;
   gap: clamp(20px, 3vw, 40px);
 }
@@ -194,7 +201,7 @@
 }
 
 .ad-hero-slot {
-  justify-self: end;
+  justify-self: center;
 }
 
 .ad-hero-layout-no-ads {
@@ -202,14 +209,68 @@
 }
 
 .ad-slot {
+  position: relative;
   display: block;
   flex: 0 0 auto;
   width: min(100%, var(--ad-wide-width));
   min-height: 0;
   aspect-ratio: var(--ad-wide-ratio);
+  overflow: hidden;
   border: 1px dashed #dedee5;
   border-radius: 6px;
   background: rgba(250, 250, 250, 0.72);
+}
+
+.ad-slot-preview {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  text-align: center;
+}
+
+.ad-slot-preview-label {
+  display: grid;
+  gap: 3px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #77788d;
+  font-size: 11px;
+}
+
+.ad-slot-preview-label code {
+  font-size: 10px;
+}
+
+.ad-slot-live {
+  border: 0;
+  background: transparent;
+}
+
+.ad-slot-iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.ad-slot-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: #77788d;
+  background: rgba(250, 250, 250, 0.96);
+  font-size: 11px;
+  text-align: center;
+}
+
+.ad-slot[data-ad-format="native-stack"] {
+  aspect-ratio: auto;
+  min-height: var(--ad-wide-min-height);
 }
 
 .ad-slot-left-sidebar-upper,
@@ -220,9 +281,14 @@
 .ad-slot-top-banner {
   --ad-current-width: var(--ad-wide-width);
   --ad-current-ratio: var(--ad-wide-ratio);
+  position: absolute;
+  top: 50%;
+  left: 50%;
   flex: 0 1 auto;
   width: min(100%, var(--ad-current-width));
   aspect-ratio: var(--ad-current-ratio);
+  min-height: var(--ad-wide-min-height);
+  transform: translate(-50%, -50%);
 }
 
 .builder-frame {
@@ -1639,9 +1705,27 @@ textarea.text-input.frame-cta-input {
   }
 }
 
-@media (max-width: 1599px) {
+@media (max-width: 1664px) {
   .side-ad {
-    display: none;
+    position: static;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .side-ad-upper-pair {
+    flex-wrap: wrap;
+  }
+
+  .editorial-ad-layout .side-ad {
+    position: static;
+  }
+
+  .side-ad .ad-slot[data-ad-stack-fallback="native-stack"] {
+    width: min(100%, var(--ad-stack-width));
+    aspect-ratio: var(--ad-stack-ratio);
+    min-height: var(--ad-stack-min-height);
   }
 
   .editorial-ad-layout {
@@ -1655,6 +1739,12 @@ textarea.text-input.frame-cta-input {
     grid-template-columns: minmax(0, 1000px);
     justify-content: center;
     gap: 0;
+  }
+}
+
+@media (max-width: 1400px) {
+  .ad-slot-top-banner {
+    display: none;
   }
 }
 
@@ -1712,16 +1802,12 @@ textarea.text-input.frame-cta-input {
     padding-left: 20px;
   }
 
-  .ad-slot-top-banner {
-    display: none;
-  }
-
   .ad-hero-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .ad-hero-slot {
-    justify-self: start;
+    justify-self: center;
   }
 
   .main-nav {
@@ -1729,7 +1815,8 @@ textarea.text-input.frame-cta-input {
   }
 
   .side-ad {
-    display: none;
+    flex-direction: column;
+    align-items: center;
   }
 
   .workspace {
@@ -1777,12 +1864,6 @@ textarea.text-input.frame-cta-input {
 
   .main-nav {
     display: none;
-  }
-
-  .ad-slot-top-banner {
-    display: block;
-    --ad-current-width: var(--ad-compact-width);
-    --ad-current-ratio: var(--ad-compact-ratio);
   }
 
   .workspace {
@@ -1895,12 +1976,6 @@ textarea.text-input.frame-cta-input {
   }
 
   .page-footer > span:nth-child(2) {
-    display: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .ad-slot-top-banner {
     display: none;
   }
 }

@@ -1377,13 +1377,23 @@ function App() {
       </header>
 
       {appPage === 'guide' && (
-        <EditorialAdLayout>
+        <EditorialAdLayout
+          sidebarBottomSlots={{
+            left: 'how-to-left-sidebar-lower',
+            right: 'how-to-right-sidebar-lower',
+          }}
+        >
           <HowToGuide onNavigateToGenerator={(event) => navigateTo(event, '/#builder', 'generator', 'builder')} />
         </EditorialAdLayout>
       )}
 
       {appPage === 'features' && (
-        <EditorialAdLayout>
+        <EditorialAdLayout
+          sidebarBottomSlots={{
+            left: 'features-left-sidebar-lower',
+            right: 'features-right-sidebar-lower',
+          }}
+        >
           <FeaturesHubPage
             onNavigate={navigateTo}
             onNavigateToArticle={(event, slug) => navigateTo(event, `/features/${slug}`, 'feature-article')}
@@ -1392,7 +1402,12 @@ function App() {
       )}
 
       {appPage === 'feature-article' && (
-        <EditorialAdLayout>
+        <EditorialAdLayout
+          sidebarBottomSlots={{
+            left: 'feature-article-left-sidebar-lower',
+            right: 'feature-article-right-sidebar-lower',
+          }}
+        >
           <FeatureArticlePage
             slug={featureSlug}
             onNavigate={navigateTo}
@@ -1406,7 +1421,9 @@ function App() {
         className={`workspace${adsEnabled ? '' : ' workspace-no-ads'}`}
         hidden={appPage !== 'generator'}
       >
-        {appPage === 'generator' && <AdSidebar side="left" />}
+        {appPage === 'generator' && (
+          <AdSidebar side="left" lowerSlotName="builder-left-sidebar-lower" />
+        )}
 
         <section className="builder-frame" aria-label="QR code generator">
           <div ref={contentTypeBarRef} className="content-type-bar" role="group" aria-label="QR code content types">
@@ -1876,7 +1893,9 @@ function App() {
           </div>
         </section>
 
-        {appPage === 'generator' && <AdSidebar side="right" />}
+        {appPage === 'generator' && (
+          <AdSidebar side="right" lowerSlotName="builder-right-sidebar-lower" />
+        )}
       </main>
 
       <footer className="page-footer">
