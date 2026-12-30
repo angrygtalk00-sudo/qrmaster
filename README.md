@@ -32,6 +32,6 @@ The production site is the static `dist/` directory. Cloudflare Pages uses Node.
 - Thirteen module styles, including custom bar/diamond SVG rendering and experimental star, heart, plus, and sparkle shapes with scan-safety guidance
 - Optional client-side logo and customizable frame text
 - PNG, SVG, and WebP exports generated in the browser
-- Responsive, reserved advertisement slots that never block downloads; live Adsterra units load once per page view in isolated sandboxed iframes
+- Responsive, reserved advertisement slots that never block downloads; live Adsterra units mount directly into their slot containers
 
-Ad slots show labeled placeholders by default. To enable the configured Adsterra units, set `VITE_ENABLE_LIVE_ADS=true` in the production build environment; it defaults to `false` when unset. Cloudflare Pages can set this as a build environment variable without changing the Worker configuration. Each unit's GET CODE is kept in `src/config/adSlots.ts` and runs in its own sandboxed iframe. No auto-refresh is used.
+Ad slots show labeled placeholders by default. To enable the configured Adsterra units, set `VITE_ENABLE_LIVE_ADS=true` in the production build environment; it defaults to `false` when unset. Cloudflare Pages can set this as a build environment variable without changing the Worker configuration. Each unit's GET CODE is kept in `src/config/adSlots.ts` and mounts directly into its reserved DOM slot. Banner scripts are serialized so each `atOptions` configuration is read before the next one is set; duplicate unit IDs are mounted only once per page, and injected scripts are removed when their slot unmounts. No auto-refresh is used.

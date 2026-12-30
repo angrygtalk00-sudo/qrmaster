@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import {
   ADSTERRA_UNITS,
@@ -22,6 +22,15 @@ type AdUnitFailure = {
 
 const adUnitFailures = new Map<string, AdUnitFailure>()
 const adUnitFailureListeners = new Set<(unitId: string) => void>()
+const activeAdUnits = new Set<string>()
+const attemptedAdUnits = new Set<string>()
+let adScriptQueue: Promise<void> = Promise.resolve()
+
+function enqueueAdScriptTask(task: () => Promise<void>) {
+  const result = adScriptQueue.then(task, task)
+  adScriptQueue = result.then(() => undefined, () => undefined)
+  return result
+}
 
 function isUnitCoolingDown(unitId: string) {
   return (adUnitFailures.get(unitId)?.retryAt ?? 0) > Date.now()
@@ -87,92 +96,112 @@ function isMobileSlotVisible(slotName: AdSlotName) {
   return slot.enabled !== false && slot.mobileEnabled === true
 }
 
-function isAdFrameErrorMessage(value: unknown): value is { type: 'qrmaster-ad-frame-error'; slotId: string } {
-  return typeof value === 'object'
-    && value !== null
-    && 'type' in value
-    && value.type === 'qrmaster-ad-frame-error'
-    && 'slotId' in value
-    && typeof value.slotId === 'string'
-}
-
-function buildAdFrameDocument(slotId: string, unit: AdsterraUnitConfig) {
-  const reportErrors = `<script>
-(function () {
-  function report() {
-    parent.postMessage({ type: 'qrmaster-ad-frame-error', slotId: ${JSON.stringify(slotId)} }, '*');
-  }
-  window.addEventListener('error', function (event) {
-    event.preventDefault();
-    report();
-  });
-  document.addEventListener('error', function (event) {
-    if (event.target instanceof HTMLScriptElement) report();
-  }, true);
-  window.addEventListener('unhandledrejection', function (event) {
-    event.preventDefault();
-    report();
-  });
-})();
-</script>`
-  const nativeContainerStyle = unit.containerId
-    ? `#${unit.containerId} { width: 100%; height: 100%; overflow: hidden; }`
-    : ''
-
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; } body { position: relative; } ${nativeContainerStyle}</style>
-  ${reportErrors}
-</head>
-<body>${unit.getCode}</body>
-</html>`
-}
-
-function AdsterraFrame({ slotId, unit }: { slotId: string; unit: AdsterraUnitConfig }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null)
+function AdsterraMount({ slotId, unit }: { slotId: string; unit: AdsterraUnitConfig }) {
+  const mountRef = useRef<HTMLDivElement>(null)
   const failureHandledRef = useRef(false)
   const [hasError, setHasError] = useState(() => isUnitCoolingDown(unit.unitId))
-  const handleFailure = useCallback(() => {
-    if (failureHandledRef.current) return
-    failureHandledRef.current = true
-    recordUnitFailure(unit.unitId)
-    setHasError(true)
-  }, [unit.unitId])
 
   useEffect(() => {
-    const handleMessage = (event: MessageEvent<unknown>) => {
-      if (event.source !== iframeRef.current?.contentWindow) return
-      if (!isAdFrameErrorMessage(event.data) || event.data.slotId !== slotId) return
-      handleFailure()
+    const mount = mountRef.current
+    if (!mount || hasError || isUnitCoolingDown(unit.unitId)) return
+    if (activeAdUnits.has(unit.unitId)) return
+
+    activeAdUnits.add(unit.unitId)
+    let cancelled = false
+    let finishCurrentScript: (() => void) | undefined
+    const handleFailure = () => {
+      if (cancelled || failureHandledRef.current) return
+      failureHandledRef.current = true
+      mount.replaceChildren()
+      recordUnitFailure(unit.unitId)
+      setHasError(true)
     }
     const handleUnitFailure = (failedUnitId: string) => {
       if (failedUnitId === unit.unitId) handleFailure()
     }
 
-    window.addEventListener('message', handleMessage)
     adUnitFailureListeners.add(handleUnitFailure)
-    return () => {
-      window.removeEventListener('message', handleMessage)
-      adUnitFailureListeners.delete(handleUnitFailure)
+    const loadUnit = async () => {
+      if (cancelled || attemptedAdUnits.has(unit.unitId)) return
+      attemptedAdUnits.add(unit.unitId)
+
+      const parsedCode = new DOMParser().parseFromString(unit.getCode, 'text/html')
+      const bodyNodes = Array.from(parsedCode.body.childNodes)
+      bodyNodes
+        .filter((node) => node.nodeName.toLowerCase() !== 'script')
+        .forEach((node) => mount.appendChild(document.importNode(node, true)))
+
+      if (unit.containerId) {
+        const nativeContainer = Array.from(mount.querySelectorAll<HTMLElement>('[id]'))
+          .find((element) => element.id === unit.containerId)
+        if (nativeContainer) {
+          nativeContainer.style.width = '100%'
+          nativeContainer.style.height = '100%'
+          nativeContainer.style.overflow = 'hidden'
+        }
+      }
+
+      const scripts = bodyNodes.filter(
+        (node): node is HTMLScriptElement => node.nodeName.toLowerCase() === 'script',
+      )
+      if (scripts.length === 0) throw new Error(`No script tags found for ${unit.name}`)
+
+      for (const sourceScript of scripts) {
+        if (cancelled) return
+        const script = document.createElement('script')
+        for (const attribute of Array.from(sourceScript.attributes)) {
+          if (attribute.name !== 'src') script.setAttribute(attribute.name, attribute.value)
+        }
+        script.async = sourceScript.hasAttribute('async')
+        script.textContent = sourceScript.textContent
+
+        const source = sourceScript.getAttribute('src')
+        if (source === null) {
+          mount.appendChild(script)
+          continue
+        }
+
+        await new Promise<void>((resolve) => {
+          let settled = false
+          const finish = () => {
+            if (settled) return
+            settled = true
+            if (finishCurrentScript === finish) finishCurrentScript = undefined
+            resolve()
+          }
+          finishCurrentScript = finish
+          script.onload = finish
+          script.onerror = () => {
+            handleFailure()
+            finish()
+          }
+          script.setAttribute('src', source)
+          mount.appendChild(script)
+        })
+      }
     }
-  }, [handleFailure, slotId, unit.unitId])
+
+    void enqueueAdScriptTask(loadUnit).catch((error: unknown) => {
+      if (cancelled) return
+      console.error(`Unable to mount Adsterra unit ${unit.unitId} in slot ${slotId}`, error)
+      handleFailure()
+    })
+
+    return () => {
+      cancelled = true
+      finishCurrentScript?.()
+      adUnitFailureListeners.delete(handleUnitFailure)
+      activeAdUnits.delete(unit.unitId)
+      mount.replaceChildren()
+    }
+  }, [hasError, slotId, unit])
 
   return (
     <>
-      {!hasError && (
-        <iframe
-          ref={iframeRef}
-          className="ad-slot-iframe"
-          title={`${unit.name} advertisement`}
-          srcDoc={buildAdFrameDocument(slotId, unit)}
-          sandbox="allow-scripts allow-popups allow-forms allow-popups-to-escape-sandbox"
-          loading="lazy"
-          onError={handleFailure}
-        />
-      )}
+      <div
+        ref={mountRef}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden' }}
+      />
       {hasError && (
         <span className="ad-slot-error" role="status">
           Ad unavailable; reserved space retained.
@@ -229,7 +258,7 @@ export function AdSlot({
       style={style}
     >
       {live && unit ? (
-        <AdsterraFrame key={`${slot.id}-${unit.unitId}`} slotId={slot.id} unit={unit} />
+        <AdsterraMount key={`${slot.id}-${unit.unitId}`} slotId={slot.id} unit={unit} />
       ) : (
         <span className="ad-slot-preview-label">
           <span>{unit?.name ?? slot.label}</span>
