@@ -407,7 +407,6 @@ export function FeatureArticlePage({
         </nav>
       </article>
 
-      <AdSlot slotName="feature-article-related" className="in-page-ad-slot" />
       <section className="feature-related" aria-labelledby="related-title">
         <div className="features-library-heading">
           <div>
